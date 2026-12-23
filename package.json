@@ -1,6 +1,6 @@
-﻿{
+{
   "name": "@whale-craft/mineflayer-beyond",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "不改 mineflayer 源码，在运行时把 minecraft-data 还没收录的 Minecraft 版本接进来；插件锁定它支持的 mineflayer 依赖版本。",
   "keywords": [
     "mineflayer",
@@ -39,7 +39,7 @@
     "prepublishOnly": "node tools/check-publishable.js"
   },
   "dependencies": {
-    "@whale-craft/mc-data-beyond": "0.1.0"
+    "@whale-craft/mc-data-beyond": "0.1.1"
   },
   "peerDependencies": {
     "mineflayer": "4.39.1",

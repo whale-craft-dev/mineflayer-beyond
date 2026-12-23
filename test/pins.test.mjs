@@ -1,10 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 import pins from '../lib/pins.js'
 
 const require = createRequire(import.meta.url)
+
+test('package.json 是无 BOM 的有效 JSON', () => {
+  assert.doesNotThrow(() => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')))
+})
 
 function stackWith (overrides = {}) {
   const versions = { ...pins.PINNED, ...overrides }

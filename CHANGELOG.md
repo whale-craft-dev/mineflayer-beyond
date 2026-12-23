@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.1.1
+
+- 修复 npm 包中 `package.json` 的 UTF-8 BOM，保证可由严格 JSON 解析器读取。
+- 将 MC Data Beyond 精确依赖更新至修复编码问题的 `0.1.1`，继续绑定 Mineflayer `4.39.1`，扩充的 Minecraft 版本仍为 26.2、26.3、26.4 和 26.4.1。
+- 增加包清单编码回归测试及发布 tarball 的 JSON 校验。
+
 ## 0.1.0
 
 首个版本，面向 Minecraft Java 26.4.1。

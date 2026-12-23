@@ -1,6 +1,6 @@
 # mineflayer-beyond
 
-**当前版本 `0.1.0` · Minecraft Java 运行时兼容插件**
+**当前版本 `0.1.1` · Minecraft Java 运行时兼容插件**
 
 `@whale-craft/mineflayer-beyond` 为 Mineflayer 扩充新版 Minecraft Java 的协议与游戏行为支持。插件在 Node.js 进程内接入版本数据、注册协议类型并适配上游模块，保留原有 Mineflayer API。
 
@@ -10,9 +10,9 @@
 
 | 组件 | 绑定版本 |
 | --- | --- |
-| `@whale-craft/mineflayer-beyond` | **0.1.0** |
+| `@whale-craft/mineflayer-beyond` | **0.1.1** |
 | `mineflayer` | **4.39.1** |
-| [`@whale-craft/mc-data-beyond`](https://github.com/whale-craft-dev/mc-data-beyond) | **0.1.0** |
+| [`@whale-craft/mc-data-beyond`](https://github.com/whale-craft-dev/mc-data-beyond) | **0.1.1** |
 | `minecraft-data` | 3.119.0 |
 | `minecraft-protocol` | 1.68.0 |
 | `prismarine-chunk` | 1.41.0 |
@@ -28,7 +28,7 @@ npm 依赖清单精确声明了上述版本。首次调用 `install()` 时，插
 
 ## 扩充的 Minecraft 版本
 
-`mineflayer@4.39.1` 原生支持的最高 Java 版本为 26.1。本插件 v0.1.0 扩充以下四个正式版本。
+`mineflayer@4.39.1` 原生支持的最高 Java 版本为 26.1。本插件 v0.1.1 扩充以下四个正式版本。
 
 | Minecraft Java | 协议号 | Data Version | 静态数据基础 |
 | --- | ---: | ---: | --- |
@@ -44,7 +44,7 @@ npm 依赖清单精确声明了上述版本。首次调用 `install()` 时，插
 ## 安装
 
 ```bash
-npm install @whale-craft/mineflayer-beyond@0.1.0
+npm install @whale-craft/mineflayer-beyond@0.1.1
 ```
 
 npm 会安装绑定的 Mineflayer、数据包和其他依赖。数据包包含 Java 版本协议定义及所需静态数据。
@@ -122,7 +122,7 @@ const bot = mineflayer.createBot({
 
 ## 验证
 
-0.1.0 已通过 32 项插件自动化测试，并与数据包的 12 项测试联合验证。
+0.1.1 包含 33 项插件自动化测试，并与数据包的 13 项测试联合验证，包含包清单编码回归测试。
 
 - 使用假服务器回归 26.1、26.2、26.3、26.4 和 26.4.1 的登录及协议交互。
 - 使用本地原版 26.4、26.4.1 服务器验证登录、区块读取、移动、放置、挖掘和带组件的库存交互。
@@ -149,7 +149,7 @@ npm test
 npm run selfcheck
 ```
 
-该安装方式使用兄弟仓库的数据供联调，正式包的依赖版本仍为 `0.1.0`。
+该安装方式使用兄弟仓库的数据供联调，正式包的依赖版本为 `0.1.1`。
 
 连接测试服务器：
 
@@ -161,21 +161,21 @@ npm run live-check -- 127.0.0.1 25565 BeyondBot offline
 
 `.github/workflows/ci.yml` 在更新 master、Pull Request 或手动运行时测试 Linux / Windows 和 Node.js 22 / 24。CI 会检出数据包仓库并进行联合测试，可通过仓库变量 `MC_DATA_REF` 指定数据包 Git ref。
 
-首次发布流程：
+发布流程：
 
-1. 为两个 GitHub 仓库配置具备 `@whale-craft` scope 发布权限的 npm granular access token，保存为 Actions Secret `NPM_TOKEN`。
-2. 发布 `@whale-craft/mc-data-beyond@0.1.0`。
-3. 确认 `npm view @whale-craft/mc-data-beyond@0.1.0 version` 返回 `0.1.0`。
+1. 在两个 npm 包的设置中分别配置 GitHub Actions Trusted Publisher。
+2. 发布 `@whale-craft/mc-data-beyond@0.1.1`。
+3. 确认 `npm view @whale-craft/mc-data-beyond@0.1.1 version` 返回 `0.1.1`。
 4. 提交并推送插件源码，创建与包版本一致的发布 tag。
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
-`publish.yml` 会验证 tag、依赖、测试、自检及 npm tarball 在干净目录的实际安装情况，成功后发布已验证的包。稳定版本使用 `latest`，预发布版本使用 `next`。
+`publish.yml` 会验证 tag、依赖、测试、自检、npm tarball 的包清单编码及干净目录的实际安装情况，成功后发布已验证的包。稳定版本使用 `latest`，预发布版本使用 `next`。
 
-包创建后可配置 npm Trusted Publisher 使用 OIDC 认证。GitHub 组织为 `whale-craft-dev`，仓库为 `mineflayer-beyond`，Workflow filename 为 `publish.yml`。配置生效后即可移除发布 token。详见 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)。
+Trusted Publisher 的 GitHub 组织为 `whale-craft-dev`，仓库为 `mineflayer-beyond`，Workflow filename 为 `publish.yml`，允许 `npm publish`。新的绑定需在两天内完成一次成功发布；OIDC 验证成功后即可移除 `NPM_TOKEN`。详见 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)。
 
 版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 

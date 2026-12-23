@@ -41,6 +41,7 @@ jobs:
       - name: Verify packed package
         shell: bash
         run: |
+          tar -xOzf "$RUNNER_TEMP/npm-package/"*.tgz package/package.json | node -e 'JSON.parse(require("node:fs").readFileSync(0, "utf8"))'
           mkdir -p "$RUNNER_TEMP/npm-consumer"
           cd "$RUNNER_TEMP/npm-consumer"
           npm init -y >/dev/null
