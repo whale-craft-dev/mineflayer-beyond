@@ -75,4 +75,4 @@ jobs:
         run: |
           tag=latest
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then tag=next; fi
-          npm publish npm-package/*.tgz --access public --tag "$tag" --provenance
+          npm publish ./npm-package/*.tgz --access public --tag "$tag" --provenance
