@@ -29,6 +29,7 @@
     "index.js",
     "lib",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {

@@ -1,174 +1,216 @@
-# @whale-craft/mineflayer-beyond
+# mineflayer-beyond
 
-不改 `mineflayer` 一行源码，用**运行时插件**把它还不认识的 Minecraft 版本接进来。
+**当前版本 `0.1.0` · Minecraft Java 运行时兼容插件**
 
-配套数据包：[`@whale-craft/mc-data-beyond`](https://github.com/whale-craft-dev/mc-data-beyond)。本插件只负责「怎么接」，数据在那边，两者的发版节奏互不牵连。
+`@whale-craft/mineflayer-beyond` 为 Mineflayer 扩充新版 Minecraft Java 的协议与游戏行为支持。插件在 Node.js 进程内接入版本数据、注册协议类型并适配上游模块，保留原有 Mineflayer API。
 
-## 它解决什么问题
+## 版本绑定
 
-`mineflayer` 能不能连一个版本，取决于三层：
+每个版本的插件对应一套经过验证的依赖组合。升级 Mineflayer 或数据包时，需要使用对应的插件版本。
 
-1. `lib/version.js` 的 `testedVersions` —— 决定 `loader.js` 会不会在连上后直接拒绝；
-2. `minecraft-data` 里有没有该版本的数据（`protocol.json` / `version.json`）；
-3. `prismarine-chunk` / `prismarine-physics` 这类按版本名查表的依赖。
+| 组件 | 绑定版本 |
+| --- | --- |
+| `@whale-craft/mineflayer-beyond` | **0.1.0** |
+| `mineflayer` | **4.39.1** |
+| [`@whale-craft/mc-data-beyond`](https://github.com/whale-craft-dev/mc-data-beyond) | **0.1.0** |
+| `minecraft-data` | 3.119.0 |
+| `minecraft-protocol` | 1.68.0 |
+| `prismarine-chunk` | 1.41.0 |
+| `prismarine-physics` | 1.11.1 |
+| `prismarine-registry` | 1.12.0 |
+| `prismarine-item` | 1.18.0 |
+| `prismarine-windows` | 2.10.0 |
+| `protodef` | 1.19.0 |
 
-上游的节奏是：新版本先出快照，再出正式版，然后才轮到 PrismarineJS 合并数据、发 npm。等它跟上，通常已经过去几周。改 `mineflayer` 源码（fork / patch-package）能解决，但代价是每次升级都要 rebase 一遍补丁。
+运行环境为 **Node.js 22 或更高版本**，使用 CommonJS。
 
-这个插件的思路是：**这三层全是运行时状态，不是编译期常量**，所以在 `createBot` 之前把内存里的表补齐就行。
+npm 依赖清单精确声明了上述版本。首次调用 `install()` 时，插件还会检查实际解析到的依赖版本，并验证数据注册及协议类型。版本不一致时会抛出 `BEYOND_PINNED_VERSION`。
 
-## 用法
+## 扩充的 Minecraft 版本
+
+`mineflayer@4.39.1` 原生支持的最高 Java 版本为 26.1。本插件 v0.1.0 扩充以下四个正式版本。
+
+| Minecraft Java | 协议号 | Data Version | 静态数据基础 |
+| --- | ---: | ---: | --- |
+| 26.2 | 776 | 4903 | 26.1 |
+| 26.3 | 777 | 5023 | 26.1 |
+| 26.4 | 778 | 5136 | 26.4 独立数据 |
+| **26.4.1** | **779** | **5141** | 26.4 |
+
+原生版本仍由绑定的 Mineflayer 负责。版本扩充以表中的正式版和协议号为准。
+
+26.4 和 26.4.1 使用不同的协议号，均可独立连接。快照及预发布版本目前不在兼容范围内。
+
+## 安装
+
+```bash
+npm install @whale-craft/mineflayer-beyond@0.1.0
+```
+
+npm 会安装绑定的 Mineflayer、数据包和其他依赖。数据包包含 Java 版本协议定义及所需静态数据。
+
+## 快速使用
+
+使用插件提供的 `createBot()`，兼容层会自动初始化。
 
 ```js
 const beyond = require('@whale-craft/mineflayer-beyond')
 
-beyond.install()   // 必须在 createBot 之前；幂等
-
-const bot = require('mineflayer').createBot({
-  host: 'example.com',
+const bot = beyond.createBot({
+  host: '127.0.0.1',
   port: 25565,
-  username: 'Bot',
-  version: false   // 让它按服务器实际协议号自动探测
+  username: 'BeyondBot',
+  auth: 'offline',
+  version: '26.4.1'
+})
+
+bot.on('beyond:ready', info => console.log(info))
+bot.once('spawn', () => console.log('Bot 已进入游戏', bot.version))
+bot.on('error', console.error)
+```
+
+设置 `version: false` 可自动探测服务端协议。上例使用本地离线服务器的身份验证方式，新版 Microsoft 账号在线登录目前仍需真实账号验证。
+
+现有 Mineflayer 项目也可以采用手动初始化方式。
+
+```js
+const beyond = require('@whale-craft/mineflayer-beyond')
+beyond.install()
+
+const mineflayer = require('mineflayer')
+const bot = mineflayer.createBot({
+  host: '127.0.0.1',
+  port: 25565,
+  username: 'BeyondBot',
+  auth: 'offline',
+  version: false,
+  plugins: { beyond }
 })
 ```
 
-或者直接用封装（自动 `install()` 并挂上插件）：
+请在首次 `mineflayer.createBot()` 之前调用 `beyond.install()`。通过 `plugins: { beyond }` 可以接收版本兼容事件。
 
-```js
-const bot = require('@whale-craft/mineflayer-beyond').createBot({ host, port, username })
-```
+### API
 
-手动当普通插件用也可以。它负责核对协议号、安装移动包兼容逻辑并抛事件，版本闸门由 `install()` 处理。
+| API | 说明 |
+| --- | --- |
+| `install(options?)` | 初始化兼容层，返回依赖检查、数据包、版本上限及自检结果。重复调用返回同一份报告。 |
+| `createBot(options?)` | 自动初始化并调用 Mineflayer 的 Bot 创建接口。 |
+| `versions()` | 返回本插件扩充的 Minecraft Java 版本列表。 |
+| `supportedMineflayerVersions` | 当前绑定的 Mineflayer 版本数组。 |
+| `normalizeVersion(version)` | 按已知数据包归一化 Minecraft 版本名。 |
+| `plugin(bot, options?)` | Mineflayer 插件入口，也可直接使用默认导出的函数。 |
 
-```js
-bot.loadPlugin(beyond)          // 或者 createBot({ plugins: { beyond } })
-bot.on('beyond:ready', info => console.log(info))
-```
+插件提供两个版本兼容事件。
 
-### 事件
+| 事件 | 内容 |
+| --- | --- |
+| `beyond:ready` | 扩充版本的数据已匹配，包含 `minecraftVersion`、`protocolVersion`、`dataVersion`、`baseVersion` 和 `nativeTypes`。 |
+| `beyond:error` | 协议号与数据包不一致时触发，错误码为 `BEYOND_PROTOCOL_MISMATCH`。 |
 
-| 事件 | 时机 | 内容 |
-| --- | --- | --- |
-| `beyond:ready` | 版本确定且数据对得上 | `{ minecraftVersion, protocolVersion, dataVersion, baseVersion }` |
-| `beyond:error` | 协议号对不上 | `Error`，`code = BEYOND_PROTOCOL_MISMATCH` |
+`26.4.1` 是具有独立协议号的已知版本，会原样保留。对于只有单一已知协议号的扩充大版本，例如 26.3，封装会将 `26.3.1` 这类未单独收录的小版本号归一化为 `26.3`。实际可连接性仍取决于服务端协议。
 
-## 它到底改了什么
+## 兼容层实现
 
-`install()` 在进程内注册数据和兼容逻辑，**不写 `node_modules`、不改任何文件**：
+- **版本注册**：为 minecraft-data 注册版本数据与协议号索引，刷新 Mineflayer 的版本支持上限和加载器。
+- **26.2**：适配实体动作标准名称，修复鞘翅起飞请求的动作编码。
+- **26.3 及以上**：适配分段实体移动、绝对位置同步、传送确认、玩家动作编号、挥手和光照掩码。
+- **26.4.x**：支持 X25519 登录密钥交换、延迟启用加密与压缩、`entityDeltaV2`、`nullableVarInt`、64 位 VarLong、逐方块 biome、新窗口布局、世界时钟及带组件的物品交互。
+- **26.4.1**：注册独立协议版本及对应的数据包布局。
 
-| 目标 | 做法 | 为什么必须这样 |
-| --- | --- | --- |
-| `minecraft-data` | 往 `data.js` 的导出表、`versionsByMinecraftVersion`、`postNettyVersionsByProtocolVersion`、`protocolVersions`、`supportedVersions` 里注册新版本 | 它没有官方扩展 API；`index.js` 和我们 require 到的是同一个 `data.js` 实例 |
-| `mineflayer` 版本闸门 | 改 `lib/version.js` 的导出，丢掉 `lib/loader.js` 的模块缓存重新 require，再把新 loader 的能力写回 `index.js` 的导出对象 | `loader.js` 在加载时把 `latestSupportedVersion` 解构成了闭包常量，事后改 `version.js` 没用；而 `index.js` 只是 `module.exports = require('./lib/loader.js')` |
-| `prismarine-chunk` | 替换模块导出：新版本走基线实现（`1.18` 的 chunk 实现完全不读版本号） | 实现表是模块私有的，只能从导出层绕 |
-| `prismarine-physics` | 把新版本名追加到基线版本所在的所有特性列表 | 它的判定是 `versions.includes(majorVersion)`，精确匹配 |
-| `minecraft-protocol` 原生类型 | 26.3 用到的 `entityDelta`（新的分级实体移动编码）在 1.68.0 里还没有，插件的 `lib/native-types/` 在运行时把它注册进 nmp 的 datatypes | 协议 JSON 里写的是 `"entityDelta": "native"`，不补就 `ctx.entityDelta is not a function` |
+底层适配在运行时完成，支持通过普通 npm 包使用。
 
-26.3 的实体移动包把位移包成了 `move: { dX, dY, dZ, onGround, steps }`，兼容层会在 `client.emit` 前提供累计位移。`sync_entity_position` 支持线性位置和分段路径，分段路径采用最终绝对坐标，并保留已有实体速度。`teleport_confirm` 回传每次传送对应的绝对坐标和旋转，适配新版 mineflayer 延迟到下一 tick 的确认机制。两种 `createBot` 调用方式都会安装该兼容层。
+## 验证
 
-26.2 的 `entity_action` 动作名称由数据包统一为 mineflayer 4.39.1 使用的标准名称，修复鞘翅起飞等动作。
+0.1.0 已通过 32 项插件自动化测试，并与数据包的 12 项测试联合验证。
 
-26.4.x 采用独立的完整注册表和方块数据，并增加了以下运行时适配。
+- 使用假服务器回归 26.1、26.2、26.3、26.4 和 26.4.1 的登录及协议交互。
+- 使用本地原版 26.4、26.4.1 服务器验证登录、区块读取、移动、放置、挖掘和带组件的库存交互。
+- 26.4.1 生存模式挖掘取消与完成操作已通过实服验证。
+- 新版密钥交换、完整性摘要和双向加密与官方 Java 实现交叉验证通过。
 
-- 新的 X25519 登录密钥交换及延迟启用加密、压缩，使用 `lib/login-26.4.js`。
-- `entityDeltaV2`、`nullableVarInt`、64 位 VarLong，以及 26.3 起的玩家动作和传送确认变化。
-- 小端光照掩码、逐方块 biome、新窗口编号和带组件物品的哈希点击。
-- 26.4.1 的独立协议号和 gamerule 请求结构。
+实际玩法及第三方 Mineflayer 插件的兼容情况需结合使用场景验证。
 
-这也是为什么它必须**锁定依赖版本**（见下）。
+## 本地开发
 
-## 本地开发（两个仓库并排）
+将两个仓库检出到同一父目录。
 
-本插件依赖 `@whale-craft/mc-data-beyond`，早期两个仓并排放：
-
-```
+```text
 workspace/
   mc-data-beyond/
   mineflayer-beyond/
 ```
 
-`package.json` 锁定 npm 上的数据包版本 `0.1.0`。联调两个仓库时，在本仓库运行以下命令即可使用兄弟目录的开发版本，包清单仍保留正式版本号。
+在 `mineflayer-beyond` 目录运行：
 
 ```bash
 npm install --no-save --package-lock=false ../mc-data-beyond
+npm test
+npm run selfcheck
 ```
 
-数据包正式发布后，普通的 `npm install` 会安装 npm 上的锁定版本。
+该安装方式使用兄弟仓库的数据供联调，正式包的依赖版本仍为 `0.1.0`。
 
-## GitHub CI 与 npm 发布
+连接测试服务器：
 
-`ci.yml` 在 master 更新、Pull Request 或手动触发时，使用 Linux / Windows 和 Node.js 22 / 24 测试两个仓库、执行运行时自检并预览 npm 包内容。数据包默认检出 `whale-craft-dev/mc-data-beyond` 的 master，可通过仓库变量 `MC_DATA_REF` 指定其他分支或 tag。
+```bash
+npm run live-check -- 127.0.0.1 25565 BeyondBot offline
+```
 
-`publish.yml` 在推送 `v*` tag 时触发（也可选择 tag 手动运行）。它核对 tag 与 `package.json` 的版本，确认依赖的数据包已在 npm 发布，再通过测试、自检和干净目录的 tarball 安装验证。独立的发布任务上传已验证的包，稳定版本使用 `latest`，预发布版本使用 `next`。
+## CI 与 npm 发布
 
-首次发布两个包时，按以下顺序操作。
+`.github/workflows/ci.yml` 在更新 master、Pull Request 或手动运行时测试 Linux / Windows 和 Node.js 22 / 24。CI 会检出数据包仓库并进行联合测试，可通过仓库变量 `MC_DATA_REF` 指定数据包 Git ref。
 
-1. 配置 npm `@whale-craft` scope 的发布权限，在两个 GitHub 仓库的 Actions Secrets 中添加有发布权限且允许 CI 使用的 granular token `NPM_TOKEN`。
-2. 提交并推送 `mc-data-beyond` 的源码及工作流，推送与该包版本匹配的 tag，例如 `v0.1.0`。
+首次发布流程：
+
+1. 为两个 GitHub 仓库配置具备 `@whale-craft` scope 发布权限的 npm granular access token，保存为 Actions Secret `NPM_TOKEN`。
+2. 发布 `@whale-craft/mc-data-beyond@0.1.0`。
 3. 确认 `npm view @whale-craft/mc-data-beyond@0.1.0 version` 返回 `0.1.0`。
-4. 提交并推送 `mineflayer-beyond`，确认 `dependencies.@whale-craft/mc-data-beyond` 指向已发布版本，再推送插件自身的版本 tag。
-
-每个仓库推送其 release tag 的示例（执行前先提交对应版本的代码）：
+4. 提交并推送插件源码，创建与包版本一致的发布 tag。
 
 ```bash
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-后续发布可在 npm 包设置的 Trusted Publisher 中配置 GitHub Actions，组织为 `whale-craft-dev`，Repository 为对应仓库名，Workflow filename 为 `publish.yml`，允许 `npm publish`。工作流已声明 OIDC 权限，配置生效后移除 `NPM_TOKEN` 即可使用无长期 token 的发布认证。参见 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)。
+`publish.yml` 会验证 tag、依赖、测试、自检及 npm tarball 在干净目录的实际安装情况，成功后发布已验证的包。稳定版本使用 `latest`，预发布版本使用 `next`。
 
-## 版本锁定
+包创建后可配置 npm Trusted Publisher 使用 OIDC 认证。GitHub 组织为 `whale-craft-dev`，仓库为 `mineflayer-beyond`，Workflow filename 为 `publish.yml`。配置生效后即可移除发布 token。详见 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)。
 
-发布包的 `peerDependencies` 精确声明以下依赖组合。npm 默认会安装这些版本，`install()` 会再次核对实际解析到的依赖：
+版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-```js
-mineflayer 4.39.1 · minecraft-data 3.119.0 · minecraft-protocol 1.68.0
-prismarine-chunk 1.41.0 · prismarine-physics 1.11.1 · prismarine-registry 1.12.0
-prismarine-item 1.18.0 · prismarine-windows 2.10.0 · protodef 1.19.0
-```
+## AI 使用声明
 
-任何一项不符，`install()` 直接抛 `BEYOND_PINNED_VERSION`，并告诉你该装什么。原因是上面的补丁依赖这些包的**内部结构**，版本漂了可能静默失效 —— 与其连上去才炸，不如启动时炸。
+本项目大量代码由 AI 生成。作者不保证代码的安全性与可靠性，也不对人工审查作出任何承诺。使用或衍生开发即表示你已知情并自行承担相关风险，同时遵守项目许可证与贡献指南。
 
-临时试验可以 `BEYOND_ALLOW_UNPINNED=1` 跳过检查（只警告），后果自负。
+项目作者不对使用本项目代码产生的安全问题或其他问题负责，只是接受相关反馈，并在能力范围内优化和修复，不承诺响应时间或修复结果。但是，有意制造漏洞、注入后门甚至实施攻击的情况，不适用此条免责。
 
-## 当前支持的版本
+项目积极接受人工编写和 AI 生成等各种形式的贡献，同时保留视具体情况接受或拒绝贡献的权利。我们坚决反对人身攻击、歧视、骚扰，以及因开发方式不同而进行的极端批判。是否使用 AI，不应成为攻击他人的理由。
 
-| MC | 协议号 | 数据基线 | 来源 |
-| --- | --- | --- | --- |
-| 26.2 | 776 | 26.1 | `minecraft-data@pc_26_2` |
-| 26.3 | 777 | 26.1 | `suisarbre/minecraft-data@port-26.3`（PR #1345）+ 运行时补 `entityDelta` |
-| 26.4 | 778 | 26.4 独立数据 | `VolmitSoftware/minecraft-data@multiplexor-26.4`（PR #1359） |
-| 26.4.1 | 779 | 26.4 | 官方 26.4.1 数据生成器报告核对，修正独立协议 |
+在适用法律允许的范围内，项目按具体开源许可证发布。贡献者提交内容即确认其有权按该项目许可证发布相关内容。AI 生成内容的可版权性因法域而异，本项目不对其版权归属作额外保证。特殊情况另行说明。
 
-`26.1` 及更早由上游原生支持。26.2、26.3 曾通过原版服务端登录和区块测试。26.4、26.4.1 均已在本地原版离线服务器验证登录、区块、移动、放置、挖掘和带组件的库存交互。在线账号认证仍需实服验证。
+### AI 模型与工具
 
-快照版本（如 `26.4-snapshot-7`）暂不支持：协议号是 `1073742xxx`，每两周变一次，没有稳定的数据来源。
+我们在此统一公示开发过程中使用的 AI 模型与相关工具。我们没有在代码注释、提交信息中，或按贡献者、子模块逐一标注相关信息的承诺和要求。
 
-## 小版本
+由于模型具体版本可能未知、开发工具版本不固定，也可能频繁更换或短期使用某些模型和工具，公示信息不能保证完全准确、毫无遗漏，恕不另行声明。
 
-26.3.1 这类补丁版本通常沿用 26.3 的协议号。自动探测（`version: false`）按协议号反查，所以服务器是 26.3.1 也会被识别成 26.3 并正常连接；显式传 `version: '26.3.1'` 时，`createBot` 会自动折成 `26.3`。
+贡献者提交的更改达到一定规模时，需要更新此处信息，声明自己新使用的模型和工具。较小更改无需专门声明，以保证信息的纯净性和精简性。
 
-26.4.1 的协议号为 779，26.4 为 778。显式传入 `26.4.1` 和自动探测都会选择 779。已有多个不同协议号的 major 版本下，未知补丁号保留原值。
+**模型：**
 
-## 测试
+- DeepSeek V4.1 Flash
+- GPT-6.2 Sol
 
-```bash
-npm test          # 版本锁定、数据注册、原生类型、小版本、登录、实体移动和动作
-npm run selfcheck # 只验补丁和数据，不连服务器
-npm run live-check -- <host> <port> [username] [auth]
-```
+**工具：**
 
-假服务器用 `minecraft-protocol` 起一个只做「登录 + 位置 + 血量 + 时间」的最小服务，验证的是**真实协议编解码**：自动探测 → `connect_allowed` → `inject_allowed` → `spawn` → 时间包解析。
+- DeepSeek Harness
+- Codex
 
-## 边界
+（最后更新：2026.12.23）
 
-- 新版本协议的结构或行为差异需要针对具体版本编写兼容层。真实服务器验证覆盖登录、区块和常用交互，完整玩法与插件组合仍需按使用场景测试。
-- `install()` 必须在 `createBot` 之前。已经创建过的 bot 不受影响。
-- 依赖锁的是**整棵树的版本**，不是 semver 范围；升级 `mineflayer` 要等本插件跟进。
-- 数据包只覆盖正式版。26.2 / 26.3 复用 26.1 静态数据，26.4 使用完整独立数据，26.4.1 复用 26.4 静态数据。
+## 许可与致谢
 
-## 许可
+本项目采用 [MIT 许可证](LICENSE)。
 
-MIT。协议数据来自 [PrismarineJS/minecraft-data](https://github.com/PrismarineJS/minecraft-data)（MIT），详见 `@whale-craft/mc-data-beyond` 的说明。
-
-26.4 兼容逻辑参考 [node-minecraft-protocol #1561](https://github.com/PrismarineJS/node-minecraft-protocol/pull/1561)、[mineflayer #4263](https://github.com/PrismarineJS/mineflayer/pull/4263)、[prismarine-chunk #353](https://github.com/PrismarineJS/prismarine-chunk/pull/353)。物品组件哈希工具来自 [prismarine-item #193](https://github.com/PrismarineJS/prismarine-item/pull/193)，详见 `lib/item-hash/NOTICE.md`。
-
+数据包来源与校验信息见 [mc-data-beyond](https://github.com/whale-craft-dev/mc-data-beyond)。新版兼容实现参考 PrismarineJS 社区的 [node-minecraft-protocol #1561](https://github.com/PrismarineJS/node-minecraft-protocol/pull/1561)、[mineflayer #4263](https://github.com/PrismarineJS/mineflayer/pull/4263) 和 [prismarine-chunk #353](https://github.com/PrismarineJS/prismarine-chunk/pull/353)。物品组件哈希工具的来源与许可见 [NOTICE](lib/item-hash/NOTICE.md)。
