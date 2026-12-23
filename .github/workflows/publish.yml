@@ -1,0 +1,78 @@
+name: Publish npm
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate release tag
+        run: |
+          node -e 'const version = require("./package.json").version; if (process.env.GITHUB_REF_TYPE !== "tag" || process.env.GITHUB_REF_NAME !== "v" + version) { console.error("Expected release tag v" + version); process.exit(1) }'
+      - name: Verify data dependency is published
+        run: |
+          spec=$(node -p 'require("./package.json").dependencies["@whale-craft/mc-data-beyond"]')
+          npm view "@whale-craft/mc-data-beyond@$spec" version --registry https://registry.npmjs.org
+      - run: npm install --package-lock=false --no-audit --no-fund
+      - run: npm test
+      - run: npm run selfcheck
+      - run: npm run prepublishOnly
+      - name: Build package
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm-package"
+          npm pack --pack-destination "$RUNNER_TEMP/npm-package"
+      - name: Verify packed package
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm-consumer"
+          cd "$RUNNER_TEMP/npm-consumer"
+          npm init -y >/dev/null
+          npm install --no-save --package-lock=false --no-audit --no-fund "$RUNNER_TEMP/npm-package/"*.tgz
+          node -e 'const report = require("@whale-craft/mineflayer-beyond").install(); if (!report.pins.ok || report.checks.some(check => !check.ok)) process.exit(1); console.log("Verified", report.latestSupportedVersion)'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm-package/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: npm-package
+          path: npm-package
+      - name: Publish verified tarball
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          tag=latest
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then tag=next; fi
+          npm publish npm-package/*.tgz --access public --tag "$tag" --provenance

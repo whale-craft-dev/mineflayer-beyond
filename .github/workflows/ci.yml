@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: mineflayer-beyond
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: mineflayer-beyond
+          persist-credentials: false
+      - name: Checkout companion data package
+        uses: actions/checkout@v6
+        with:
+          repository: whale-craft-dev/mc-data-beyond
+          ref: ${{ vars.MC_DATA_REF || 'master' }}
+          path: mc-data-beyond
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Test companion data package
+        working-directory: mc-data-beyond
+        run: npm test
+      - name: Install dependencies with local data package
+        run: npm install --no-save --package-lock=false --no-audit --no-fund ../mc-data-beyond
+      - run: npm test
+      - run: npm run selfcheck
+      - run: npm run prepublishOnly
+      - run: npm pack --dry-run

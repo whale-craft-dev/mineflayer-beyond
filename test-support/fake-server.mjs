@@ -62,10 +62,21 @@ export function startFakeServer ({ version, port = 0 }) {
     })
 
     server.on('connection', (client) => {
+      const modernLogin = version === '26.4' || version === '26.4.1'
+      if (modernLogin) {
+        let threshold
+        Object.defineProperty(client, 'compressionThreshold', {
+          configurable: true,
+          get: () => threshold ?? -2,
+          set: value => { threshold = value }
+        })
+        client.once('login_acknowledged', () => client.setCompressionThreshold(threshold))
+      }
       const write = client.write.bind(client)
       client.write = (name, params) => {
         if (name === 'success') {
           params = { ...params, sessionId: params.sessionId ?? Buffer.alloc(16) }
+          if (modernLogin) params.options = 2
         }
         return write(name, params)
       }
@@ -83,7 +94,7 @@ export function startFakeServer ({ version, port = 0 }) {
           reducedDebugInfo: false,
           enableRespawnScreen: true,
           doLimitedCrafting: false,
-          worldState: LOGIN_WORLD_STATE,
+          worldState: version === '26.4' || version === '26.4.1' ? { ...LOGIN_WORLD_STATE, previousGamemode: null } : LOGIN_WORLD_STATE,
           onlineMode: false,
           enforcesSecureChat: false
         })

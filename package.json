@@ -12,6 +12,14 @@
   ],
   "license": "MIT",
   "author": "whale-craft",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whale-craft-dev/mineflayer-beyond.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "main": "index.js",
   "type": "commonjs",
   "engines": {
@@ -30,14 +38,28 @@
     "prepublishOnly": "node tools/check-publishable.js"
   },
   "dependencies": {
-    "@whale-craft/mc-data-beyond": "file:../mc-data-beyond"
+    "@whale-craft/mc-data-beyond": "0.1.0"
   },
   "peerDependencies": {
-    "mineflayer": "4.39.0"
+    "mineflayer": "4.39.1",
+    "minecraft-data": "3.119.0",
+    "minecraft-protocol": "1.68.0",
+    "prismarine-chunk": "1.41.0",
+    "prismarine-physics": "1.11.1",
+    "prismarine-registry": "1.12.0",
+    "prismarine-item": "1.18.0",
+    "prismarine-windows": "2.10.0",
+    "protodef": "1.19.0"
   },
   "devDependencies": {
     "minecraft-data": "3.119.0",
     "minecraft-protocol": "1.68.0",
-    "mineflayer": "4.39.0"
+    "mineflayer": "4.39.1",
+    "prismarine-chunk": "1.41.0",
+    "prismarine-physics": "1.11.1",
+    "prismarine-registry": "1.12.0",
+    "prismarine-item": "1.18.0",
+    "prismarine-windows": "2.10.0",
+    "protodef": "1.19.0"
   }
 }

@@ -24,8 +24,8 @@ test('mineflayer 版本不符时直接抛错，并说清楚要什么', () => {
     () => pins.checkPins(stackWith({ mineflayer: '4.40.0' }), {}),
     err => {
       assert.equal(err.code, 'BEYOND_PINNED_VERSION')
-      assert.match(err.message, /mineflayer: 需要 4\.39\.0，实际 4\.40\.0/)
-      assert.match(err.message, /npm i mineflayer@4\.39\.0/)
+      assert.ok(err.message.includes(`mineflayer: 需要 ${pins.PINNED.mineflayer}，实际 4.40.0`))
+      assert.ok(err.message.includes(`npm i mineflayer@${pins.PINNED.mineflayer}`))
       return true
     }
   )
@@ -51,6 +51,9 @@ test('BEYOND_ALLOW_UNPINNED=1 时只警告不抛错', () => {
 
 test('package.json 的 peerDependencies 与 PINNED 一致', () => {
   const pkg = require('../package.json')
-  assert.equal(pkg.peerDependencies.mineflayer, pins.PINNED.mineflayer)
+  assert.deepEqual(pkg.peerDependencies, pins.PINNED)
+  for (const [name, version] of Object.entries(pins.PINNED)) {
+    assert.equal(pkg.devDependencies[name], version)
+  }
   assert.deepEqual(pins.mineflayerVersions, [pins.PINNED.mineflayer])
 })

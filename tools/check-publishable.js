@@ -2,8 +2,7 @@
 'use strict'
 
 /**
- * 发布闸门：项目早期 @whale-craft/mc-data-beyond 还没发包，依赖写的是 file:../mc-data-beyond。
- * 真到要发布时，必须先把它发上 npm，再把这里改成 ^0.1.0 —— 这个脚本就是防止带着 file: 直接 publish。
+ * 发布前核对运行时依赖和数据包版本。兄弟仓库只通过 npm install --no-save 接入本地开发环境。
  */
 const pkg = require('../package.json')
 
@@ -15,7 +14,13 @@ const badRuntimeDeps = localDeps.filter(([name]) => name in (pkg.dependencies ||
 if (badRuntimeDeps.length > 0) {
   console.error('[check-publishable] 不能发布：运行时依赖里还有本地路径：')
   for (const [name, spec] of badRuntimeDeps) console.error(`  - ${name}: ${spec}`)
-  console.error('先把 @whale-craft/mc-data-beyond 发布到 npm，再把依赖改成 ^0.1.0。')
+  console.error('请填写已经发布到 npm 的数据包精确版本。')
+  process.exit(1)
+}
+
+const dataVersion = pkg.dependencies?.['@whale-craft/mc-data-beyond']
+if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(dataVersion || '')) {
+  console.error('[check-publishable] 数据包依赖必须使用精确的 npm 版本。')
   process.exit(1)
 }
 

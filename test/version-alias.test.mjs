@@ -14,6 +14,8 @@ test('小版本号折算到 major 版本', () => {
 })
 
 test('上游原生的小版本、非字符串原样保留', () => {
+  assert.equal(normalizeVersion('26.4.1'), '26.4.1')
+  assert.equal(normalizeVersion('26.4.2'), '26.4.2')
   assert.equal(normalizeVersion('26.1.2'), '26.1.2')
   assert.equal(normalizeVersion('1.21.11'), '1.21.11')
   assert.equal(normalizeVersion(false), false)
